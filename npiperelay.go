@@ -181,7 +181,8 @@ func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 		// Try to connect to the Assuan TCP socket hosted on localhost
 		conn, err := dialPort(port, poll)
 
-		if poll && attempts < cPOLL_ATTEMPTS && (err == windows.WSAETIMEDOUT || err == windows.WSAECONNREFUSED || err == windows.WSAENETUNREACH || err == windows.ERROR_CONNECTION_REFUSED) {
+		if poll && attempts < cPOLL_ATTEMPTS && (err == windows.WSAETIMEDOUT || err == windows.WSAECONNREFUSED || err == windows.WSAENETUNREACH || err == windows.WSAEHOSTUNREACH ||
+			err == windows.ERROR_SEM_TIMEOUT || err == windows.ERROR_CONNECTION_REFUSED || err == windows.ERROR_NETWORK_UNREACHABLE || err == windows.ERROR_HOST_UNREACHABLE) {
 			if limit {
 				attempts++
 			}
