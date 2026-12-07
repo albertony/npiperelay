@@ -118,6 +118,7 @@ func dialPort(p int, _ bool) (*overlappedFile, error) {
 	// Bind to a randomly assigned local port
 	err = windows.Bind(h, &windows.SockaddrInet4{})
 	if err != nil {
+		_ = windows.Closesocket(h)
 		return nil, err
 	}
 
@@ -129,6 +130,10 @@ func dialPort(p int, _ bool) (*overlappedFile, error) {
 		return windows.ConnectEx(h, sa, nil, 0, nil, o)
 	})
 	if err != nil {
+		_ = windows.Closesocket(h)
+		for _, e := range conn.e {
+			_ = windows.Close(e)
+		}
 		return nil, err
 	}
 
@@ -137,50 +142,55 @@ func dialPort(p int, _ bool) (*overlappedFile, error) {
 
 // LibAssaun file socket: Attempt to read contents of the target file and connect to a TCP port
 func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
-	pipeConn, err := dialPipe(p, poll, limit)
-	if err != nil {
-		return nil, err
-	}
+	lastPort := -1
+	for attempts := 0; ; {
+		pipeConn, err := dialPipe(p, poll, limit)
+		if err != nil {
+			return nil, err
+		}
 
-	var port int
-	var nonce [16]byte
+		var port int
+		var nonce [16]byte
 
-	reader := bufio.NewReader(pipeConn)
+		reader := bufio.NewReader(pipeConn)
 
-	// Read the target port number from the first line
-	tmp, _, err := reader.ReadLine()
-	if err == nil {
-		port, err = strconv.Atoi(string(tmp))
-	}
-	if err != nil {
-		return nil, err
-	}
+		// Read the target port number from the first line
+		tmp, _, err := reader.ReadLine()
+		if err == nil {
+			port, err = strconv.Atoi(string(tmp))
+		}
+		if err != nil {
+			return nil, err
+		}
 
-	// Read the rest of the nonce from the file
-	n, err := reader.Read(nonce[:])
-	if err != nil {
-		return nil, err
-	}
+		// Read the rest of the nonce from the file
+		n, err := reader.Read(nonce[:])
+		if err != nil {
+			return nil, err
+		}
 
-	if n != 16 {
-		err = fmt.Errorf("Read incorrect number of bytes for nonce. Expected 16, got %d (0x%X)", n, nonce)
-		return nil, err
-	}
+		if n != 16 {
+			err = fmt.Errorf("Read incorrect number of bytes for nonce. Expected 16, got %d", n)
+			return nil, err
+		}
 
-	if *verbose {
-		log.Printf("Port: %d, Nonce: %X", port, nonce)
-	}
+		if *verbose && port != lastPort {
+			log.Printf("Port: %d", port)
+			lastPort = port
+		}
 
-	err = pipeConn.Close()
-	if err != nil {
-		return nil, err
-	}
+		err = pipeConn.Close()
+		if err != nil {
+			return nil, err
+		}
 
-	for {
 		// Try to connect to the Assuan TCP socket hosted on localhost
 		conn, err := dialPort(port, poll)
 
-		if poll && (err == windows.WSAETIMEDOUT || err == windows.WSAECONNREFUSED || err == windows.WSAENETUNREACH || err == windows.ERROR_CONNECTION_REFUSED) {
+		if poll && attempts < cPOLL_ATTEMPTS && (err == windows.WSAETIMEDOUT || err == windows.WSAECONNREFUSED || err == windows.WSAENETUNREACH || err == windows.ERROR_CONNECTION_REFUSED) {
+			if limit {
+				attempts++
+			}
 			time.Sleep(cPOLL_TIMEOUT)
 			continue
 		}
