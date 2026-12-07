@@ -23,7 +23,7 @@ const (
 	cSECURITY_ANONYMOUS    = 0                      //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cPOLL_TIMEOUT          = 200 * time.Millisecond //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cPOLL_ATTEMPTS         = 300                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cBUSY_TIMEOUT          = 50 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cBUSY_TIMEOUT          = 10 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cBUSY_ATTEMPTS         = 200                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 )
 
@@ -73,6 +73,18 @@ func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
 		if err == nil {
 			return newOverlappedFile(h), nil
 		}
+		// A busy pipe is transient, also without polling: all server instances
+		// are momentarily taken, typically by concurrent clients connecting
+		// before the server has created its next instance. Retry quickly a
+		// bounded number of times first; with -p, polling takes over after that.
+		if err == windows.ERROR_PIPE_BUSY && busyAttempts < cBUSY_ATTEMPTS {
+			if *verbose && busyAttempts == 0 {
+				log.Println("all pipe instances are busy, retrying")
+			}
+			busyAttempts++
+			time.Sleep(cBUSY_TIMEOUT)
+			continue
+		}
 		if poll && attempts < cPOLL_ATTEMPTS {
 			if limit {
 				attempts++
@@ -85,18 +97,6 @@ func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
 				time.Sleep(cPOLL_TIMEOUT)
 				continue
 			}
-		}
-		// A busy pipe is transient, also without polling: all server instances
-		// are momentarily taken, typically by concurrent clients connecting
-		// before the server has created its next instance. Retry a bounded
-		// number of times instead of failing the connection.
-		if err == windows.ERROR_PIPE_BUSY && busyAttempts < cBUSY_ATTEMPTS {
-			busyAttempts++
-			if *verbose {
-				log.Println("all pipe instances are busy, retrying")
-			}
-			time.Sleep(cBUSY_TIMEOUT)
-			continue
 		}
 		return nil, &os.PathError{Path: p, Op: "open", Err: err}
 	}
