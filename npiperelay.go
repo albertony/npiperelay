@@ -26,7 +26,7 @@ const (
 )
 
 var (
-	poll            = flag.Bool("p", false, "poll every 200ms until the the named pipe exists and is not busy")
+	poll            = flag.Bool("p", false, "poll until the target exists and accepts connections, waiting 200ms between attempts")
 	limit           = flag.Bool("l", false, "when polling do not poll indefinitely, fail after 300 attempts")
 	closeWrite      = flag.Bool("s", false, "send a 0-byte message to the pipe after EOF on stdin")
 	closeOnEOF      = flag.Bool("ep", false, "terminate on EOF reading from the pipe, even if there is more data to write")
@@ -61,12 +61,12 @@ func hideConsole() error {
 	return nil
 }
 
-func dialPipe(p string, access uint32, share uint32, poll bool, limit bool) (*overlappedFile, error) {
+func dialPipe(p string, access uint32, share uint32, poll bool, limit bool, attempts *int) (*overlappedFile, error) {
 	p16, err := windows.UTF16FromString(p)
 	if err != nil {
 		return nil, err
 	}
-	for attempts, busyAttempts := 0, 0; ; {
+	for busyAttempts := 0; ; {
 		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_ANONYMOUS, 0)
 		if err == nil {
 			return newOverlappedFile(h), nil
@@ -75,7 +75,7 @@ func dialPipe(p string, access uint32, share uint32, poll bool, limit bool) (*ov
 		// are momentarily taken, typically by concurrent clients connecting
 		// before the server has created its next instance. Retry quickly a
 		// bounded number of times first; with -p, polling takes over after that.
-		if err == windows.ERROR_PIPE_BUSY && busyAttempts < cBUSY_ATTEMPTS {
+		if busyAttempts < cBUSY_ATTEMPTS && err == windows.ERROR_PIPE_BUSY {
 			if *verbose && busyAttempts == 0 {
 				log.Println("all pipe instances are busy, retrying")
 			}
@@ -83,9 +83,9 @@ func dialPipe(p string, access uint32, share uint32, poll bool, limit bool) (*ov
 			time.Sleep(cBUSY_TIMEOUT)
 			continue
 		}
-		if poll && attempts < cPOLL_ATTEMPTS && (err == windows.ERROR_FILE_NOT_FOUND || err == windows.ERROR_PIPE_BUSY || err == windows.ERROR_SHARING_VIOLATION) {
+		if poll && *attempts < cPOLL_ATTEMPTS && (err == windows.ERROR_FILE_NOT_FOUND || err == windows.ERROR_PIPE_BUSY || err == windows.ERROR_SHARING_VIOLATION) {
 			if limit {
-				attempts++
+				*attempts++
 			}
 			time.Sleep(cPOLL_TIMEOUT)
 			continue
@@ -135,8 +135,9 @@ func dialPort(p int, _ bool) (*overlappedFile, error) {
 // LibAssaun file socket: Attempt to read contents of the target file and connect to a TCP port
 func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 	lastPort := -1
-	for attempts := 0; ; {
-		pipeConn, err := dialPipe(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, poll, limit)
+	attempts := 0
+	for {
+		pipeConn, err := dialPipe(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, poll, limit, &attempts)
 		if err != nil {
 			return nil, err
 		}
@@ -238,7 +239,7 @@ func main() {
 	var err error
 
 	if !*assuan {
-		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, *poll, *limit)
+		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, *poll, *limit, new(int))
 	} else {
 		conn, err = dialAssuan(args[0], *poll, *limit)
 	}
