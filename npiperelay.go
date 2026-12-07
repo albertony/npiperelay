@@ -23,6 +23,8 @@ const (
 	cSECURITY_ANONYMOUS    = 0                      //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cPOLL_TIMEOUT          = 200 * time.Millisecond //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cPOLL_ATTEMPTS         = 300                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cBUSY_TIMEOUT          = 50 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cBUSY_ATTEMPTS         = 200                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 )
 
 var (
@@ -66,7 +68,7 @@ func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	for attempts := 0; ; {
+	for attempts, busyAttempts := 0, 0; ; {
 		h, err := windows.CreateFile(&p16[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|cSECURITY_SQOS_PRESENT|cSECURITY_ANONYMOUS, 0)
 		if err == nil {
 			return newOverlappedFile(h), nil
@@ -83,6 +85,18 @@ func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
 				time.Sleep(cPOLL_TIMEOUT)
 				continue
 			}
+		}
+		// A busy pipe is transient, also without polling: all server instances
+		// are momentarily taken, typically by concurrent clients connecting
+		// before the server has created its next instance. Retry a bounded
+		// number of times instead of failing the connection.
+		if err == windows.ERROR_PIPE_BUSY && busyAttempts < cBUSY_ATTEMPTS {
+			busyAttempts++
+			if *verbose {
+				log.Println("all pipe instances are busy, retrying")
+			}
+			time.Sleep(cBUSY_TIMEOUT)
+			continue
 		}
 		return nil, &os.PathError{Path: p, Op: "open", Err: err}
 	}
