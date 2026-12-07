@@ -63,13 +63,13 @@ func hideConsole() error {
 	return nil
 }
 
-func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
+func dialPipe(p string, access uint32, share uint32, poll bool, limit bool) (*overlappedFile, error) {
 	p16, err := windows.UTF16FromString(p)
 	if err != nil {
 		return nil, err
 	}
 	for attempts, busyAttempts := 0, 0; ; {
-		h, err := windows.CreateFile(&p16[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|cSECURITY_SQOS_PRESENT|cSECURITY_ANONYMOUS, 0)
+		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|cSECURITY_SQOS_PRESENT|cSECURITY_ANONYMOUS, 0)
 		if err == nil {
 			return newOverlappedFile(h), nil
 		}
@@ -85,18 +85,12 @@ func dialPipe(p string, poll bool, limit bool) (*overlappedFile, error) {
 			time.Sleep(cBUSY_TIMEOUT)
 			continue
 		}
-		if poll && attempts < cPOLL_ATTEMPTS {
+		if poll && attempts < cPOLL_ATTEMPTS && (err == windows.ERROR_FILE_NOT_FOUND || err == windows.ERROR_PIPE_BUSY || err == windows.ERROR_SHARING_VIOLATION) {
 			if limit {
 				attempts++
 			}
-			if err == windows.ERROR_FILE_NOT_FOUND {
-				time.Sleep(cPOLL_TIMEOUT)
-				continue
-			}
-			if err == windows.ERROR_PIPE_BUSY {
-				time.Sleep(cPOLL_TIMEOUT)
-				continue
-			}
+			time.Sleep(cPOLL_TIMEOUT)
+			continue
 		}
 		return nil, &os.PathError{Path: p, Op: "open", Err: err}
 	}
@@ -144,7 +138,7 @@ func dialPort(p int, _ bool) (*overlappedFile, error) {
 func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 	lastPort := -1
 	for attempts := 0; ; {
-		pipeConn, err := dialPipe(p, poll, limit)
+		pipeConn, err := dialPipe(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, poll, limit)
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +239,7 @@ func main() {
 	var err error
 
 	if !*assuan {
-		conn, err = dialPipe(args[0], *poll, *limit)
+		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, *poll, *limit)
 	} else {
 		conn, err = dialAssuan(args[0], *poll, *limit)
 	}
