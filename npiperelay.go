@@ -19,12 +19,10 @@ import (
 
 // How long to sleep between failures while polling
 const (
-	cSECURITY_SQOS_PRESENT = 0x100000               //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cSECURITY_ANONYMOUS    = 0                      //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cPOLL_TIMEOUT          = 200 * time.Millisecond //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cPOLL_ATTEMPTS         = 300                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cBUSY_TIMEOUT          = 10 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cBUSY_ATTEMPTS         = 200                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cBUSY_TIMEOUT  = 10 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cBUSY_ATTEMPTS = 200                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cPOLL_TIMEOUT  = 200 * time.Millisecond //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
+	cPOLL_ATTEMPTS = 300                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 )
 
 var (
@@ -69,7 +67,7 @@ func dialPipe(p string, access uint32, share uint32, poll bool, limit bool) (*ov
 		return nil, err
 	}
 	for attempts, busyAttempts := 0, 0; ; {
-		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|cSECURITY_SQOS_PRESENT|cSECURITY_ANONYMOUS, 0)
+		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_ANONYMOUS, 0)
 		if err == nil {
 			return newOverlappedFile(h), nil
 		}
