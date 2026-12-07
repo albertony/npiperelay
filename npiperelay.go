@@ -57,7 +57,7 @@ func hideConsole() error {
 		return errors.New("no console associated")
 	}
 	iret, _, _ := showWindow.Call(hwnd, 0) // SW_HIDE (0): Hides the window and activates another window.
-	if iret == 0 {
+	if uint32(iret) == 0 {
 		return errors.New("console window is already hidden")
 	}
 	return nil

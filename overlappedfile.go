@@ -4,12 +4,9 @@ import (
 	"io"
 	"os"
 	"sync"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-var getOverlappedResultFunc = windows.MustLoadDLL("kernel32.dll").MustFindProc("GetOverlappedResult")
 
 type overlappedFile struct {
 	h windows.Handle
@@ -51,11 +48,9 @@ func (f *overlappedFile) asyncIo(fn func(h windows.Handle, n *uint32, o *windows
 	var n uint32
 	err := fn(f.h, &n, o)
 	if err == windows.ERROR_IO_PENDING {
-		r, _, err := getOverlappedResultFunc.Call(uintptr(f.h), uintptr(unsafe.Pointer(o)), uintptr(unsafe.Pointer(&n)), 1)
-		if r == 0 {
-			return 0, err
-		}
-	} else if err != nil {
+		err = windows.GetOverlappedResult(f.h, o, &n, true)
+	}
+	if err != nil {
 		return 0, err
 	}
 	return n, nil
