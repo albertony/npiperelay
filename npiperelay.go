@@ -299,16 +299,16 @@ func main() {
 		log.Println("copy from pipe to stdout finished")
 	}
 
-	if !*closeOnEOF {
+	if !*closeOnEOF && !*assuan {
 		if err := os.Stdout.Close(); err != nil {
 			log.Println("closing stdout failed:", err)
 		}
 
-		// Keep reading until we get ERROR_BROKEN_PIPE or the copy from stdin finishes.
+		// Keep reading until the pipe is closed or the copy from stdin finishes.
 		go func() {
 			for {
-				_, err := conn.Read(nil)
-				if errors.Is(err, windows.ERROR_BROKEN_PIPE) {
+				_, err := io.Copy(io.Discard, conn)
+				if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) {
 					if *verbose {
 						log.Println("pipe closed")
 					}
