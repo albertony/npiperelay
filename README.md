@@ -310,6 +310,8 @@ if [ $? -ne 0   ]; then
 fi
 ```
 
+If you use the gpg-agent from [Gpg4win](https://www.gpg4win.org/) as your SSH agent, add `enable-win32-openssh-support` to its `gpg-agent.conf` and stop the Windows ssh-agent service. While gpg-agent is running, it then serves the same named pipe, and the configuration above works unchanged. Relaying gpg-agent's `S.gpg-agent.ssh` socket file with `-a` does not work for `ssh`: on Windows, gpg-agent closes SSH agent connections after the first reply, so only clients that send a single request, such as `ssh-add -L`, work that way.
+
 ## Custom usage
 
 Take a look at the scripts for sample usage, or run `npiperelay.exe` without any parameters for parameter documentation.
