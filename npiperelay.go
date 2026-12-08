@@ -83,7 +83,7 @@ func dialPipe(p string, access uint32, share uint32, poll bool, limit bool, atte
 			time.Sleep(cBUSY_TIMEOUT)
 			continue
 		}
-		if poll && *attempts < cPOLL_ATTEMPTS && (err == windows.ERROR_FILE_NOT_FOUND || err == windows.ERROR_PIPE_BUSY || err == windows.ERROR_SHARING_VIOLATION) {
+		if poll && *attempts < cPOLL_ATTEMPTS && (errors.Is(err, os.ErrNotExist) || err == windows.ERROR_PIPE_BUSY || err == windows.ERROR_SHARING_VIOLATION) {
 			if limit {
 				*attempts++
 			}
