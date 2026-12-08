@@ -230,6 +230,11 @@ func main() {
 
 	if !*assuan {
 		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, *poll, *limit, new(int))
+		if err == nil {
+			if t, _ := windows.GetFileType(conn.h); t == windows.FILE_TYPE_DISK {
+				err = &os.PathError{Path: args[0], Op: "open", Err: errors.New("is a file, not a pipe (use -a for Assuan socket files)")}
+			}
+		}
 	} else {
 		conn, err = dialAssuan(args[0], *poll, *limit)
 	}
