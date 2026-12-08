@@ -61,13 +61,13 @@ func hideConsole() error {
 	return nil
 }
 
-func dialPipe(p string, access uint32, share uint32, poll bool, limit bool, attempts *int) (*overlappedFile, error) {
+func dialPipe(p string, access uint32, share uint32, flags uint32, poll bool, limit bool, attempts *int) (*overlappedFile, error) {
 	p16, err := windows.UTF16FromString(p)
 	if err != nil {
 		return nil, err
 	}
 	for busyAttempts := 0; ; {
-		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_ANONYMOUS, 0)
+		h, err := windows.CreateFile(&p16[0], access, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED|flags, 0)
 		if err == nil {
 			return newOverlappedFile(h), nil
 		}
@@ -140,7 +140,7 @@ func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 	lastPort := -1
 	attempts := 0
 	for {
-		pipeConn, err := dialPipe(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, poll, limit, &attempts)
+		pipeConn, err := dialPipe(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, 0, poll, limit, &attempts)
 		if err != nil {
 			return nil, err
 		}
@@ -229,7 +229,7 @@ func main() {
 	var err error
 
 	if !*assuan {
-		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, *poll, *limit, new(int))
+		conn, err = dialPipe(args[0], windows.GENERIC_READ|windows.GENERIC_WRITE, 0, windows.SECURITY_SQOS_PRESENT|windows.SECURITY_ANONYMOUS, *poll, *limit, new(int))
 		if err == nil {
 			if t, _ := windows.GetFileType(conn.h); t == windows.FILE_TYPE_DISK {
 				err = &os.PathError{Path: args[0], Op: "open", Err: errors.New("is a file, not a pipe (use -a for Assuan socket files)")}
