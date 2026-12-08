@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"os"
+	"runtime"
 	"sync"
 
 	"golang.org/x/sys/windows"
@@ -57,6 +58,11 @@ func (f *overlappedFile) asyncIo(fn func(h windows.Handle, n *uint32, o *windows
 }
 
 func (f *overlappedFile) Read(b []byte) (int, error) {
+	var p runtime.Pinner
+	defer p.Unpin()
+	if len(b) > 0 {
+		p.Pin(&b[0])
+	}
 	n, err := f.asyncIo(func(h windows.Handle, n *uint32, o *windows.Overlapped) error {
 		return windows.ReadFile(h, b, n, o)
 	})
@@ -68,6 +74,11 @@ func (f *overlappedFile) Read(b []byte) (int, error) {
 }
 
 func (f *overlappedFile) Write(b []byte) (int, error) {
+	var p runtime.Pinner
+	defer p.Unpin()
+	if len(b) > 0 {
+		p.Pin(&b[0])
+	}
 	n, err := f.asyncIo(func(h windows.Handle, n *uint32, o *windows.Overlapped) error {
 		return windows.WriteFile(h, b, n, o)
 	})

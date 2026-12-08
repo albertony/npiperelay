@@ -2,7 +2,7 @@
 package main
 
 import (
-	"bufio"
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -145,39 +145,27 @@ func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 			return nil, err
 		}
 
-		var port int
-		var nonce [16]byte
-
-		reader := bufio.NewReader(pipeConn)
-
-		// Read the target port number from the first line
-		tmp, _, err := reader.ReadLine()
-		if err == nil {
-			port, err = strconv.Atoi(string(tmp))
-		}
+		// Read the port number from the first line and the 16-byte nonce after it
+		var buf [64]byte
+		n, err := pipeConn.Read(buf[:])
 		if err != nil {
 			return nil, err
-		}
-
-		// Read the rest of the nonce from the file
-		n, err := reader.Read(nonce[:])
-		if err != nil {
-			return nil, err
-		}
-
-		if n != 16 {
-			err = fmt.Errorf("Read incorrect number of bytes for nonce. Expected 16, got %d", n)
-			return nil, err
-		}
-
-		if *verbose && port != lastPort {
-			log.Printf("Port: %d", port)
-			lastPort = port
 		}
 
 		err = pipeConn.Close()
 		if err != nil {
 			return nil, err
+		}
+
+		line, nonce, found := bytes.Cut(buf[:n], []byte("\n"))
+		port, err := strconv.Atoi(string(bytes.TrimSuffix(line, []byte("\r"))))
+		if !found || len(nonce) != 16 || err != nil {
+			return nil, &os.PathError{Path: p, Op: "read", Err: errors.New("invalid Assuan socket file")}
+		}
+
+		if *verbose && port != lastPort {
+			log.Printf("Port: %d", port)
+			lastPort = port
 		}
 
 		// Try to connect to the Assuan TCP socket hosted on localhost
