@@ -283,6 +283,33 @@ $ screen $HOME/foo-pty                                 # Attaches to the serial 
 
 See the `screen` documentation (`man screen`) for more details.
 
+#### From PowerShell, without WSL
+
+On a Hyper-V host without WSL, you can use the `vmserial-connect.ps1` script
+instead. It takes the same arguments and is used the same way, but it runs in
+PowerShell and needs both `npiperelay.exe` and `socat.exe`, a Windows build of
+socat, in your PATH. Run it from an elevated PowerShell, or as a member of the
+Hyper-V Administrators group:
+
+```powershell
+PS> vmserial-connect.ps1 foo 1
+```
+
+If PowerShell refuses to run the script, see
+[about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies).
+A copy downloaded with a web browser may also need `Unblock-File`.
+
+Windows builds of socat come from third parties, and they behave differently.
+The script has been tested with the
+[socat 1.7.3.2 build from unix-utils](https://sourceforge.net/projects/unix-utils/files/socat/1.7.3.2/).
+With the socat from MSYS2, the terminal sent extra return characters. The
+likely cause is the `pty` option in the script, which starts npiperelay on a
+pseudo terminal. Newer Cygwin and MSYS2 runtimes, which these builds are based
+on, can then give native programs such as npiperelay a Windows pseudo console,
+which does its own line handling. If you see this, try replacing `pty,rawer`
+with `pipes` in the script, so that npiperelay talks to socat through plain
+pipes instead.
+
 ## Debugging the kernel of a Hyper-V Linux VM
 
 Follow the same steps to enable the COM port for your VM, then run the serial
