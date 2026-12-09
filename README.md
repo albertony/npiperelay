@@ -19,13 +19,22 @@ named pipe used by processes running in Windows, typically with help of the
 
 For example, you can:
 
-- Connect to Docker for Windows from the Linux Docker client in WSL.
-- Connect to MySQL Server running as a Windows service.
-- Connect interactively to a Hyper-V Linux VM's serial console.
-- Use gdb to connect to debug the kernel of a Hyper-V Linux VM.
-- Connect to Windows SSH agent via named pipe.
-- Connect to GnuPG agent on Windows via its socket file.
-- Connect WSL to the host's network through VPNKit.
+- Connect to [Docker for Windows](#connecting-to-docker-from-wsl) from the Linux
+  Docker client in WSL.
+- Connect to
+  [MySQL Server](#connect-to-mysql-server-running-as-a-windows-service)
+  running as a Windows service.
+- Connect interactively to a Hyper-V Linux VM's
+  [serial console](#connecting-to-a-hyper-v-linux-vms-serial-console).
+- Use gdb to connect to
+  [debug the kernel](#debugging-the-kernel-of-a-hyper-v-linux-vm)
+  of a Hyper-V Linux VM.
+- Connect to [Windows SSH agent](#connect-to-windows-ssh-agent) via named pipe.
+- Connect to [GnuPG agent](#connect-to-gnupg-agent-on-windows) on Windows via
+  its socket file.
+- Connect WSL to the
+  [host's network](#connect-wsl-to-the-hosts-network-through-vpnkit)
+  through VPNKit.
 
 See [usage examples](#usage) below for more details.
 
