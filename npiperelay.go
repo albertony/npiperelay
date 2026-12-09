@@ -184,7 +184,7 @@ func dialAssuan(p string, poll bool, limit bool) (*overlappedFile, error) {
 			return nil, fmt.Errorf("connect to port %d: %w", port, err)
 		}
 
-		_, err = conn.Write(nonce[:])
+		_, err = conn.Write(nonce)
 		if err != nil {
 			return nil, err
 		}
