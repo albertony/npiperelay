@@ -19,16 +19,13 @@ named pipe used by processes running in Windows, typically with help of the
 
 For example, you can:
 
-- Connect a network interface in WSL directly to the host's network device.
-  - This may work around issues with the built-in Hyper-V-based networking in
-    combination with VPN and/or antivirus/firewall software. See my other
-    project [wslkit](https://github.com/albertony/wslkit) for details.
 - Connect to Docker for Windows from the Linux Docker client in WSL.
 - Connect to MySQL Server running as a Windows service.
 - Connect interactively to a Hyper-V Linux VM's serial console.
 - Use gdb to connect to debug the kernel of a Hyper-V Linux VM.
 - Connect to Windows SSH agent via named pipe.
 - Connect to GnuPG agent on Windows via its socket file.
+- Connect WSL to the host's network through VPNKit.
 
 See [usage examples](#usage) below for more details.
 
@@ -398,6 +395,26 @@ systemctl --user mask --now gpg-agent.service gpg-agent.socket \
 Without systemd, stop a running agent with `gpgconf --kill gpg-agent` before you
 start the relay. The gpg-agent on Windows must be running too;
 `gpg-connect-agent /bye` on Windows starts it.
+
+### Connect WSL to the host's network through VPNKit
+
+WSL 2 runs its distributions in a Hyper-V virtual machine, and by default
+connects it to the host's network through network address translation, which
+Microsoft calls NAT mode. This often causes problems with VPN clients and some
+antivirus and firewall software on the host.
+
+[VPNKit](https://github.com/moby/vpnkit), a networking tool from Docker, works
+around this. A virtual network interface in WSL passes its traffic through
+socat and npiperelay to `vpnkit.exe` on Windows, which sends it on as its own,
+so VPN clients and firewalls treat it like the traffic of any other Windows
+program. My other project [wslkit](https://github.com/albertony/wslkit) has
+scripts that set this up, but it is now mostly outdated and no longer
+maintained.
+
+On Windows 11 22H2 and later, WSL's
+[mirrored mode networking](https://learn.microsoft.com/windows/wsl/networking#mirrored-mode-networking)
+and [DNS tunneling](https://learn.microsoft.com/windows/wsl/networking#dns-tunneling),
+which is on by default, solve most of these problems, so try those first.
 
 ### Custom usage
 
