@@ -1,3 +1,11 @@
 #!/bin/sh
 
-exec socat UNIX-LISTEN:/home/<your-username>/.gnupg/S.gpg-agent,fork, EXEC:'npiperelay.exe -ei -ep -a "C:/Users/<your-user-folder>/AppData/Local/gnupg/S.gpg-agent"',nofork
+win_socket='C:/Users/<your-user-folder>/AppData/Local/gnupg/S.gpg-agent'
+socket=$(gpgconf --list-dirs agent-socket) || exit
+
+if ss -lx | grep -q -F " $socket "; then
+    echo "gpg-relay: $socket is already in use" >&2
+    exit 1
+fi
+rm -f "$socket"
+exec socat UNIX-LISTEN:"$socket",fork EXEC:"npiperelay.exe -ei -ep -a \"'$win_socket'\"",nofork

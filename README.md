@@ -28,6 +28,7 @@ For example, you can:
 - Connect interactively to a Hyper-V Linux VM's serial console.
 - Use gdb to connect to debug the kernel of a Hyper-V Linux VM.
 - Connect to Windows SSH agent via named pipe.
+- Connect to GnuPG agent on Windows via its socket file.
 
 See [usage examples](#usage) below for more details.
 
@@ -373,6 +374,30 @@ named pipe, and the configuration above works unchanged. Relaying gpg-agent's
 `S.gpg-agent.ssh` socket file with `-a` does not work for `ssh`: on Windows,
 gpg-agent closes SSH agent connections after the first reply, so only clients
 that send a single request, such as `ssh-add -L`, work that way.
+
+### Connect to GnuPG agent on Windows
+
+If you use the gpg-agent from [Gpg4win](https://www.gpg4win.org/), the
+`gpg-relay` script lets `gpg` in WSL use it too, with the keys and smartcards it
+manages on Windows. Set the path of gpg-agent's socket file on Windows at the
+top of the script, and start the relay:
+
+```sh
+gpg-relay &
+```
+
+The relay listens where `gpg` in WSL looks for its own agent, so that agent must
+not run. If WSL runs systemd, mask the agent's systemd units first. Debian and
+Ubuntu enable them by default:
+
+```sh
+systemctl --user mask --now gpg-agent.service gpg-agent.socket \
+    gpg-agent-extra.socket gpg-agent-ssh.socket gpg-agent-browser.socket
+```
+
+Without systemd, stop a running agent with `gpgconf --kill gpg-agent` before you
+start the relay. The gpg-agent on Windows must be running too;
+`gpg-connect-agent /bye` on Windows starts it.
 
 ### Custom usage
 
