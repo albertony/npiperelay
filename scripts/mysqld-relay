@@ -18,4 +18,4 @@ if $(id -Gn $SUDO_USER | grep -qv '\bmysql\b'); then
   echo "*** Log out and back in to enable 'mysql' group membership ***"
 fi
 
-exec socat UNIX-LISTEN:/var/run/mysqld/mysqld.sock,fork,group=mysql,umask=007 EXEC:"npiperelay.exe -ep -s //./pipe/MYSQL",nofork
+exec socat UNIX-LISTEN:/var/run/mysqld/mysqld.sock,fork,group=mysql,umask=007 EXEC:"npiperelay.exe -ep -ei //./pipe/MYSQL",nofork
