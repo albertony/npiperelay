@@ -259,6 +259,12 @@ func main() {
 			log.Println("copy from stdin to pipe finished")
 		}
 
+		if *assuan {
+			if err := windows.Shutdown(conn.h, windows.SHUT_WR); err != nil {
+				log.Println("shutting down the connection for writing after EOF on stdin failed:", err)
+			}
+		}
+
 		if *closeOnStdinEOF {
 			os.Exit(0)
 		}
@@ -271,11 +277,6 @@ func main() {
 			// A zero-byte write on a message pipe indicates that no more data is coming.
 			if _, err := conn.Write(nil); err != nil {
 				log.Println("sending 0-byte message to the pipe after EOF on stdin failed:", err)
-			}
-		}
-		if *assuan {
-			if err := windows.Shutdown(conn.h, windows.SHUT_WR); err != nil {
-				log.Println("shutting down the connection for writing after EOF on stdin failed:", err)
 			}
 		}
 		if err := os.Stdin.Close(); err != nil {

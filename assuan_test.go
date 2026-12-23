@@ -31,13 +31,15 @@ func TestAssuanStdinEOF(t *testing.T) {
 	r.expectExit(0)
 }
 
-// With -ei, npiperelay exits on EOF on stdin, also when the connection is still
-// open.
+// With -ei, npiperelay exits on EOF on stdin. The agent can still read the input,
+// unless it writes to the closed connection first.
 func TestAssuanStdinEOFExit(t *testing.T) {
 	t.Parallel()
-	r, _ := startAssuanRelay(t, "-ei")
+	r, conn := startAssuanRelay(t, "-ei")
+	send(t, r.stdin, "request")
 	_ = r.stdin.Close()
 	r.expectExit(0)
+	expectAll(t, conn, "request")
 }
 
 // Another npiperelay that is reading the socket file must not get in the way.
