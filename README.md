@@ -149,6 +149,22 @@ cd npiperelay
 GOOS=windows go build -o /mnt/c/bin/npiperelay.exe
 ```
 
+### Running the tests
+
+The tests run npiperelay against fake servers, so they need no other software
+than Go. Run them on Windows, in the npiperelay directory:
+
+```cmd
+go test ./...
+```
+
+From within WSL, set `GOOS=windows` as when building. You also need `-count=1`
+there, because Go can't cache the results of a Windows test program:
+
+```sh
+GOOS=windows go test -count=1 ./...
+```
+
 ## Usage
 
 The examples below assume you have copied the contents of the `scripts`

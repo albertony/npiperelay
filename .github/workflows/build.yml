@@ -1,8 +1,16 @@
 name: Build
 
 on:
-  # Run automatically when pushing a commit or tag.
+  # Run automatically when pushing a commit or version tag, except to Dependabot's
+  # branches. These have pull requests, and CodeQL fails when Dependabot pushes,
+  # because it can't upload results with the read-only token Dependabot gets.
   push:
+    branches-ignore:
+      - 'dependabot/**'
+    tags:
+      - 'v*'
+  # Run automatically for pull requests, without the CodeQL and release steps.
+  pull_request:
   # Run automatically once a week (at 05:30 on fridays)
   # to check against any updated vulnerability information
   # regardless if our own code has changed.
@@ -50,12 +58,11 @@ jobs:
           check-latest: true # Don't use a locally cached version of Go without first checking if it is up-to-date.
 
       # Initialize CodeQL (GitHub vulnerability analysis).
-      # NOTE: Skipping (this and all other CodeQL related) if running Dependabot PR,
-      # since it runs with read-only token by default and therefore the Post Setup CodeQL
-      # will produce error when trying to upload code scanning results
+      # NOTE: Skipping (this and all other CodeQL related) for pull requests, since it
+      # runs when they are merged, and once a week.
       - id: codeql-init
         name: Setup CodeQL
-        if: ${{ github.actor != 'dependabot[bot]' }}
+        if: ${{ github.event_name != 'pull_request' }}
         uses: github/codeql-action/init@v4
         with:
           languages: go
@@ -66,7 +73,7 @@ jobs:
       # required for CodeQL while its indirect build tracing is active.
       - id: go-build
         name: Build source
-        if: ${{ github.actor != 'dependabot[bot]' }}
+        if: ${{ github.event_name != 'pull_request' }}
         run: go build -x ./...
 
       # Run CodeQL analysis.
@@ -75,7 +82,7 @@ jobs:
       # https://github.com/github/codeql-action/blob/e683046da183a09174d531cc43713853e27debb3/src/analyze.ts#L583-L588).
       - id: codeql-analyze
         name: Run CodeQL
-        if: ${{ github.actor != 'dependabot[bot]' }}
+        if: ${{ github.event_name != 'pull_request' }}
         uses: github/codeql-action/analyze@v4
 
       # Run govulncheck (Go vulnerability analysis).
@@ -94,6 +101,12 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: latest
+
+      # Run tests.
+      # Using -count=1 to always run them, instead of accepting a cached result.
+      - id: go-test
+        name: Run tests
+        run: go test -count=1 -v ./...
 
       # If pushing v* tag, or manual run with option release: Clean workspace to remove remnants from the linter.
       # This will remove "undefined/", which avoids go-release failing with:

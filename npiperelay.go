@@ -22,8 +22,10 @@ const (
 	cBUSY_TIMEOUT  = 10 * time.Millisecond  //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cBUSY_ATTEMPTS = 200                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 	cPOLL_TIMEOUT  = 200 * time.Millisecond //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
-	cPOLL_ATTEMPTS = 300                    //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 )
+
+// Not a constant, so that the tests can lower it
+var cPOLL_ATTEMPTS = 300 //nolint:revive // Don't include revive when running golangci-lint to stop complain about use of underscores in Go names
 
 var (
 	poll            = flag.Bool("p", false, "poll until the target exists and accepts connections, waiting 200ms between attempts")
