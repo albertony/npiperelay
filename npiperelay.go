@@ -260,8 +260,12 @@ func main() {
 		if *closeOnStdinEOF {
 			os.Exit(0)
 		}
+		wg.Done()
 
-		if *closeWrite {
+		if *closeWrite && !*assuan {
+			if err := windows.FlushFileBuffers(conn.h); err != nil {
+				log.Println("flushing the pipe after EOF on stdin failed:", err)
+			}
 			// A zero-byte write on a message pipe indicates that no more data is coming.
 			if _, err := conn.Write(nil); err != nil {
 				log.Println("sending 0-byte message to the pipe after EOF on stdin failed:", err)
@@ -275,7 +279,6 @@ func main() {
 		if err := os.Stdin.Close(); err != nil {
 			log.Println("closing stdin failed:", err)
 		}
-		wg.Done()
 	}()
 
 	_, err = io.Copy(os.Stdout, conn)
