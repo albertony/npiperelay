@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io"
 	"os"
 	"testing"
 	"time"
@@ -150,6 +151,27 @@ func TestPipeClosed(t *testing.T) {
 			r.expectExit(0)
 		})
 	}
+}
+
+// The server can answer and close the pipe while the client is still sending, for
+// example when it rejects a request. The client must still get the whole answer,
+// and notice that nothing reads the rest of its input. The answer is larger than
+// the buffer of stdout, so npiperelay is still relaying it at that point.
+func TestPipeClosedWhileSending(t *testing.T) {
+	t.Parallel()
+	r, conn := startPipeRelay(t, windows.PIPE_TYPE_BYTE)
+	answer := make([]byte, 16<<10)
+	if _, err := conn.Write(answer); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	if _, err := r.stdin.Write(make([]byte, 1<<20)); err == nil {
+		t.Error("npiperelay read all input, although the pipe was closed")
+	}
+	if n, err := io.ReadFull(r.stdout, answer); err != nil {
+		t.Fatalf("got %d of %d bytes: %v", n, len(answer), err)
+	}
+	r.expectExit(0)
 }
 
 func TestPipeMissing(t *testing.T) {

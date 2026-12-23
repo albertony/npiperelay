@@ -252,6 +252,10 @@ func main() {
 	wg.Add(1)
 	go func() {
 		if _, err := io.Copy(conn, os.Stdin); err != nil {
+			if errors.Is(err, io.ErrClosedPipe) {
+				_ = os.Stdin.Close()
+				return
+			}
 			log.Fatalln("copy from stdin to pipe failed:", err)
 		}
 
@@ -271,11 +275,11 @@ func main() {
 		wg.Done()
 
 		if *closeWrite && !*assuan {
-			if err := windows.FlushFileBuffers(conn.h); err != nil {
+			if err := conn.Flush(); err != nil && !errors.Is(err, io.ErrClosedPipe) {
 				log.Println("flushing the pipe after EOF on stdin failed:", err)
 			}
 			// A zero-byte write on a message pipe indicates that no more data is coming.
-			if _, err := conn.Write(nil); err != nil {
+			if _, err := conn.Write(nil); err != nil && !errors.Is(err, io.ErrClosedPipe) {
 				log.Println("sending 0-byte message to the pipe after EOF on stdin failed:", err)
 			}
 		}
@@ -285,7 +289,7 @@ func main() {
 	}()
 
 	_, err = io.Copy(os.Stdout, conn)
-	if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) {
+	if errors.Is(err, io.ErrClosedPipe) {
 		// The named pipe is closed and there is no more data to read. Since
 		// named pipes are not bidirectional, there is no way for the other side
 		// of the pipe to get more data, so do not wait for the stdin copy to
@@ -313,7 +317,7 @@ func main() {
 		go func() {
 			for {
 				_, err := io.Copy(io.Discard, conn)
-				if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) {
+				if errors.Is(err, io.ErrClosedPipe) {
 					if *verbose {
 						log.Println("pipe closed")
 					}

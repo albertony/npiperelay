@@ -51,6 +51,10 @@ func (f *overlappedFile) asyncIo(fn func(h windows.Handle, n *uint32, o *windows
 	if err == windows.ERROR_IO_PENDING {
 		err = windows.GetOverlappedResult(f.h, o, &n, true)
 	}
+	switch err {
+	case windows.ERROR_BROKEN_PIPE, windows.ERROR_NO_DATA, windows.ERROR_PIPE_NOT_CONNECTED:
+		err = io.ErrClosedPipe
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -83,6 +87,13 @@ func (f *overlappedFile) Write(b []byte) (int, error) {
 		return windows.WriteFile(h, b, n, o)
 	})
 	return int(n), os.NewSyscallError("write", err)
+}
+
+func (f *overlappedFile) Flush() error {
+	_, err := f.asyncIo(func(h windows.Handle, _ *uint32, _ *windows.Overlapped) error {
+		return windows.FlushFileBuffers(h)
+	})
+	return os.NewSyscallError("flush", err)
 }
 
 func (f *overlappedFile) Close() error {
