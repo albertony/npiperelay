@@ -98,7 +98,7 @@ jobs:
       # Run linting on the source code.
       - id: go-lint
         name: Run linting
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: latest
 
